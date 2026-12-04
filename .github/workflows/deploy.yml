@@ -12,8 +12,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   # TODO: configure your crates (dependency order for publishing)
-  BINARY_CRATES: '["binary-crate"]'
-  PUBLISH_CRATES: '["crate", "binary-crate"]'
+  BINARY_CRATES: '["skel", "skel-tui"]'
+  PUBLISH_CRATES: '["skel-core", "skel-app", "skel-tui-ui", "skel", "skel-tui"]'
 
 jobs:
   configure:

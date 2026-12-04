@@ -2,10 +2,14 @@
 # Turns the template into a named project. Run once, right after creating the repository
 # from the template; it deletes itself when done.
 #
-#   scripts/init.sh NAME [--description TEXT] [--owner NAME] [--license SPDX]
+#   scripts/init.sh NAME [--ui tui|none] [--description TEXT] [--owner NAME] [--license SPDX]
 #
-# NAME          the binary's name: lowercase letters, digits and dashes (my-app).
-#               binary-crate/ becomes NAME/, crate/ becomes libNAME/ (Rust path libmy_app).
+# NAME          the project's name: lowercase letters, digits and dashes (my-app). The
+#               crates in crates/ become NAME-core, NAME-app, NAME (the command line) and,
+#               with a UI, NAME-tui-ui and NAME-tui (Rust paths my_app_core ...).
+# --ui          tui (default): keep the terminal UI, its design system and its rules;
+#               none: a command line or library only, the UI crates and their rules
+#               removed (docs/ARCHITECTURE.md §4.1 still says how to add one later).
 # --description one line for Cargo.toml and the README.
 # --owner       the copyright holder in LICENSE (default: git config user.name).
 # --license     an SPDX expression: MIT (default), Apache-2.0, "MIT OR Apache-2.0",
@@ -13,21 +17,22 @@
 #               (cargo deny checks the project's own crates too). Anything but MIT leaves
 #               LICENSE as a TODO for the license's official text.
 #
-# It renames the crates everywhere they're named (manifests, code, the crate lists in
-# deploy.yml and test.yml), fills in Cargo.toml's description and repository and the
-# LICENSE, writes a project README, removes the template-only sections of the docs, and
-# refreshes Cargo.lock. It doesn't commit: review `git status` first.
+# It renames the crates everywhere they're named (manifests, code, crates/README.md, the
+# crate lists in deploy.yml and test.yml), fills in Cargo.toml's description and
+# repository and the LICENSE, writes a project README, removes the template-only sections
+# of the docs, and refreshes Cargo.lock. It doesn't commit: review `git status` first.
 #
-# A library-only project: run it, then delete NAME/ and its entries in Cargo.toml,
-# deploy.yml and test.yml.
+# A library-only project: run it with --ui none, then delete crates/NAME/ and its entries
+# in crates/README.md, deploy.yml and test.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-name="" description="" owner="" license="MIT"
+name="" description="" owner="" license="MIT" ui="tui"
 while [ $# -gt 0 ]; do
     case "$1" in
+        --ui) ui="${2:?--ui needs a value}"; shift 2 ;;
         --description) description="${2:?--description needs a value}"; shift 2 ;;
         --owner) owner="${2:?--owner needs a value}"; shift 2 ;;
         --license) license="${2:?--license needs a value}"; shift 2 ;;
@@ -39,13 +44,13 @@ done
 
 [ -n "$name" ] || usage 2
 [[ "$name" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] || { echo "NAME must be lowercase letters, digits and single dashes, starting with a letter: $name" >&2; exit 2; }
-case "$name" in crate | binary-crate | lib*) echo "NAME is the binary's name; the library gets the lib prefix itself: $name" >&2; exit 2 ;; esac
-[ -d crate ] && [ -d binary-crate ] || { echo "already initialised (no crate/ and binary-crate/)" >&2; exit 2; }
+[ "$name" != skel ] || { echo "NAME must not be the template's placeholder, skel" >&2; exit 2; }
+case "$ui" in tui | none) ;; *) echo "--ui must be tui or none: $ui" >&2; exit 2 ;; esac
+[ -d crates/skel-core ] || { echo "already initialised (no crates/skel-core/)" >&2; exit 2; }
 [[ "$license" =~ ^[A-Za-z0-9.+()\ -]+$ ]] || { echo "--license must be an SPDX expression, like MIT or \"MIT OR Apache-2.0\": $license" >&2; exit 2; }
 command -v perl >/dev/null || { echo "perl is needed" >&2; exit 2; }
 
-lib="lib$name"
-lib_ident="lib${name//-/_}"
+ident="${name//-/_}"
 description="${description:-$name}"
 owner="${owner:-$(git config user.name 2>/dev/null || true)}"
 owner="${owner:-The $name authors}"
@@ -57,37 +62,42 @@ if remote=$(git remote get-url origin 2>/dev/null); then
     [[ "$repository" == */rust-template ]] && repository=""
 fi
 
-echo "==> crates: $lib (library), $name (binary)"
-git mv crate "$lib"
-git mv binary-crate "$name"
+# Every tracked text file but this script and the LICENSE.
+text_files() {
+    git ls-files | grep -v -e '^scripts/init.sh$' -e '^LICENSE$' | while read -r f; do
+        [ -f "$f" ] && grep -Iq . "$f" 2>/dev/null && echo "$f"
+    done
+}
 
-echo "==> manifests, code and workflows"
-LIB="$lib" NAME="$name" perl -pi -e '
-    s/^name = "crate"$/name = "$ENV{LIB}"/;
-    s/^name = "binary-crate"$/name = "$ENV{NAME}"/;
-    s/^library-crate = \{ package = "crate", path = "\.\.\/crate"/$ENV{LIB} = { path = "..\/$ENV{LIB}"/;
-    s/"library-crate\//"$ENV{LIB}\//g;
-' "$lib/Cargo.toml" "$name/Cargo.toml"
-LIB="$lib" NAME="$name" perl -pi -e '
-    s/^members = \["binary-crate", "crate"\]/members = ["$ENV{NAME}", "$ENV{LIB}"]/;
-' Cargo.toml
-LIB="$lib" NAME="$name" perl -pi -e '
-    s/^  # TODO: configure your crates \(dependency order for publishing\)$/  # Crates to build, and to publish in dependency order./;
-    s/^  BINARY_CRATES: .*/  BINARY_CRATES: \x27["$ENV{NAME}"]\x27/;
-    s/^  PUBLISH_CRATES: .*/  PUBLISH_CRATES: \x27["$ENV{LIB}", "$ENV{NAME}"]\x27/;
-' .github/workflows/deploy.yml
-LIB="$lib" NAME="$name" perl -pi -e '
-    s/^        # TODO: add your crates here$/        # The crates to report coverage for./;
-    s/^        package: \[binary-crate, crate\]$/        package: [$ENV{NAME}, $ENV{LIB}]/;
-' .github/workflows/test.yml
-# Rust paths, then any other mention (docs, scripts, comments) of the template's names.
-find "$lib" "$name" -name '*.rs' -print0 | xargs -0 perl -pi -e "s/\\blibrary_crate\\b/$lib_ident/g"
-mapfile -t files < <(git ls-files | grep -v -e '^scripts/init.sh$' -e '^LICENSE$' | while read -r f; do
-    [ -f "$f" ] && grep -Iq . "$f" 2>/dev/null && echo "$f"
-done)
-for f in "${files[@]}"; do
-    perl -pi -e "s/\\bbinary-crate\\b/$name/g" "$f"
+if [ "$ui" = none ]; then
+    echo "==> no UI: removing skel-tui and skel-tui-ui"
+    git rm -rq crates/skel-tui crates/skel-tui-ui
+    perl -0pi -e 's/^# ui:start\n.*?^# ui:end\n//gms' Cargo.toml
+    perl -pi -e 's/^  BINARY_CRATES: .*/  BINARY_CRATES: \x27["skel"]\x27/; s/^  PUBLISH_CRATES: .*/  PUBLISH_CRATES: \x27["skel-core", "skel-app", "skel"]\x27/' .github/workflows/deploy.yml
+    perl -pi -e 's/^        package: \[.*\]$/        package: [skel-core, skel-app, skel]/' .github/workflows/test.yml
+    # The UI's parts of the docs: <!-- ui:start --> ... <!-- ui:end --> in Markdown, and
+    # %% ui:start ... %% ui:end inside mermaid diagrams.
+    for f in $(git ls-files '*.md'); do
+        perl -0pi -e 's/^[ \t]*<!-- ui:start -->\n.*?^[ \t]*<!-- ui:end -->\n//gms; s/^[ \t]*%% ui:start\n.*?^[ \t]*%% ui:end\n//gms' "$f"
+    done
+fi
+# The markers themselves, either way.
+perl -ni -e 'print unless /^# ui:(start|end)$/' Cargo.toml
+for f in $(git ls-files '*.md'); do
+    perl -ni -e 'print unless /^[ \t]*(<!-- ui:(start|end) -->|%% ui:(start|end))$/' "$f"
 done
+
+echo "==> crates: $name-core, $name-app, $name$([ "$ui" = tui ] && echo ", $name-tui-ui, $name-tui")"
+for dir in crates/skel*; do
+    git mv "$dir" "crates/$name${dir#crates/skel}"
+done
+
+echo "==> manifests, code, docs and workflows"
+# Rust paths and mermaid ids (skel_core), then the names (skel, skel-core ...).
+mapfile -t files < <(text_files)
+NAME="$name" IDENT="$ident" perl -pi -e 's/(?<=CARGO_BIN_EXE_)skel\b/$ENV{NAME}/g; s/\bskel_/$ENV{IDENT}_/g; s/\bskel\b/$ENV{NAME}/g' "${files[@]}"
+perl -pi -e 's/^  # TODO: configure your crates \(dependency order for publishing\)$/  # Crates to build, and to publish in dependency order./' .github/workflows/deploy.yml
+perl -pi -e 's/^        # TODO: add your crates here$/        # The crates to report coverage for./' .github/workflows/test.yml
 
 echo "==> Cargo.toml metadata"
 desc_toml=${description//\\/\\\\}
@@ -121,7 +131,16 @@ perl -e '
 ' "$license"
 
 echo "==> README.md"
-cat > README.md <<EOF
+if [ "$ui" = tui ]; then
+    install="cargo install --path crates/$name
+cargo install --path crates/$name-tui"
+    usage_lines="$name --help
+$name-tui           # the terminal UI"
+else
+    install="cargo install --path crates/$name"
+    usage_lines="$name --help"
+fi
+cat > README.md <<README
 # $name
 
 $description
@@ -129,28 +148,29 @@ $description
 ## Install
 
 \`\`\`sh
-cargo install --path $name
+$install
 \`\`\`
 
 ## Usage
 
 \`\`\`sh
-$name --help
+$usage_lines
 \`\`\`
 
 ## Development
 
 \`\`\`sh
-scripts/gates.sh      # every check CI runs: fmt, typos, deny, clippy and tests x3, docs
+scripts/gates.sh      # every check CI runs: fmt, typos, crate rules, deny, clippy and tests x3, docs
 scripts/stress.sh 20  # every test binary 20 times in parallel
 \`\`\`
 
-[\`docs/ARCHITECTURE.md\`](docs/ARCHITECTURE.md) describes the layout and the rules.
+[\`docs/ARCHITECTURE.md\`](docs/ARCHITECTURE.md) describes the layout and the rules;
+[\`crates/README.md\`](crates/README.md) the crates and what each may depend on.
 
 ## License
 
 $license, see [LICENSE](LICENSE).
-EOF
+README
 
 echo "==> template-only parts"
 # Markdown sections between <!-- template:start --> and <!-- template:end -->.
@@ -159,11 +179,12 @@ for f in $(git ls-files '*.md'); do
 done
 git rm -q scripts/init.sh
 
-echo "==> Cargo.lock"
+echo "==> Cargo.lock, formatting"
 cargo update --workspace --quiet
+cargo fmt --all
 
-if leftovers=$(git grep -n -E -e 'library[-_]crate|binary-crate|name = "crate"' -- . ':!scripts/init.sh'); then
-    echo "warning: the template's crate names are still here:" >&2
+if leftovers=$(git grep -n -E -e '\bskel(\b|_)' -e 'ui:(start|end)' -- . ':!scripts/init.sh'); then
+    echo "warning: the template's placeholders are still here:" >&2
     echo "$leftovers" >&2
 fi
 
