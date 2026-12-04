@@ -5,8 +5,8 @@ docs/CRATES.md in a project whose crates sit at the repository root.
     scripts/check_crates.py
 
 The rules' table (between `<!-- crates:begin -->` and `<!-- crates:end -->`) says
-which workspace crates each crate may depend on, which its tests may add and which
-restricted libraries it may use; the restricted libraries are listed between
+which workspace crates each crate may depend on, which crates and restricted libraries its
+tests may add, and which restricted libraries it may use; the restricted libraries are listed between
 `<!-- restricted:begin -->` and `<!-- restricted:end -->`. Its mermaid diagram must show
 exactly the table's edges. Exits 1 listing every violation, 0 when all hold.
 """
@@ -87,10 +87,13 @@ def main():
     text = README.read_text(encoding="utf-8")
     table = rules(text)
     restricted = names(section(text, "restricted"))
-    meta = json.loads(subprocess.run(
+    run = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--no-deps"],
-        cwd=ROOT, check=True, capture_output=True, text=True,
-    ).stdout)
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    if run.returncode != 0:
+        sys.exit(f"cargo metadata failed:\n{run.stderr.strip()}")
+    meta = json.loads(run.stdout)
     workspace = {p["name"] for p in meta["packages"]}
     errors = []
 
@@ -101,6 +104,8 @@ def main():
     for crate, rule in sorted(table.items()):
         for lib in sorted(rule["restricted"] - restricted):
             errors.append(f"`{crate}` lists `{lib}`, which isn't a restricted library")
+        for name in sorted(rule["dev"] - table.keys() - restricted):
+            errors.append(f"`{crate}`'s tests list `{name}`: neither a crate nor a restricted library")
 
     table_edges = {(c, d) for c, r in table.items() for d in r["deps"]}
     drawn = diagram(text)
@@ -121,8 +126,10 @@ def main():
                 if name not in allowed:
                     kind = "a dev-dependency" if dev else "a dependency"
                     errors.append(f"`{crate}` has {kind} on `{name}`, not allowed")
-            elif name in restricted and name not in rule["restricted"]:
-                errors.append(f"`{crate}` depends on `{name}`, restricted to other crates")
+            elif name in restricted:
+                allowed = rule["restricted"] | (rule["dev"] if dev else set())
+                if name not in allowed:
+                    errors.append(f"`{crate}` depends on `{name}`, restricted to other crates")
 
     where = README.relative_to(ROOT)
     if errors:
