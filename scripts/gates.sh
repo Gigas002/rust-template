@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Quality gates (docs/ARCHITECTURE.md §11): the checks of the lint, typos, deny, test and
-# doc workflows (the crate rules run in lint), run locally, so a green local run means green CI. Nothing may be
-# committed while a gate fails.
+# Quality gates (docs/ARCHITECTURE.md §11): the checks of the lint (with the crate rules),
+# typos, deny, test and doc workflows, run locally, so a green local run means green CI.
+# Nothing may be committed while a gate fails.
 #
 #   scripts/gates.sh                 every gate, every feature level
 #   scripts/gates.sh STEP [LEVEL]    one gate, e.g. `clippy full` or `test minimal`
