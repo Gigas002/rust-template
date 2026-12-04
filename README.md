@@ -17,7 +17,7 @@ Template for rust projects. Configures:
 - basic `.gitignore` file
 - empty `examples/` directory for config/theme/etc examples
 - `docs/ARCHITECTURE.md` (layers, UI architecture, rules) and `docs/DECISIONS.md` (why things are the way they are)
-- weekly dependabot scans via `.github/dependabot.yml`
+- weekly dependabot updates via `.github/dependabot.yml`, grouped into one pull request
 - CI/CD jobs handled by GitHub Actions via `.github/workflows`
     - three build jobs: minimal (`--no-default-features`), normal, full (`--all-features`) via `build.yml`
     - deny check job via `deny.yml`, on every push and daily

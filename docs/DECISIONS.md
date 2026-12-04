@@ -125,3 +125,12 @@ standard for Rust TUIs, with a `TestBackend` for layout tests. **Alternatives**:
 directories (§7.3). **Why**: the standard ways to write both, small and maintained.
 **Alternatives**: hand-written `Display` and `Error` impls (boilerplate), fixed paths
 under `/tmp` (shared between tests, not cleaned).
+
+### Dependabot: one grouped pull request
+
+**Decision**: dependabot groups every Cargo update, majors included, into one weekly pull
+request, and every GitHub Actions update into another. **Why**: one pull request a week to
+review and merge, and the lockfile moves as a whole instead of in conflicting single-crate
+pull requests. **Alternatives**: majors in pull requests of their own (a breaking major
+never holds back the rest, at the cost of more pull requests). **Cost**: a major that
+breaks the build holds the whole group until it's fixed in that pull request.
