@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Checks every crate's manifest against the rules in crates/README.md.
+"""Checks every crate's manifest against the crate rules: crates/README.md, or
+docs/CRATES.md in a project whose crates sit at the repository root.
 
     scripts/check_crates.py
 
-The README's rules table (between `<!-- crates:begin -->` and `<!-- crates:end -->`) says
+The rules' table (between `<!-- crates:begin -->` and `<!-- crates:end -->`) says
 which workspace crates each crate may depend on, which its tests may add and which
 restricted libraries it may use; the restricted libraries are listed between
 `<!-- restricted:begin -->` and `<!-- restricted:end -->`. Its mermaid diagram must show
@@ -17,7 +18,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "crates" / "README.md"
+README = next(
+    (p for p in (ROOT / "crates" / "README.md", ROOT / "docs" / "CRATES.md") if p.exists()),
+    ROOT / "crates" / "README.md",
+)
 
 
 def names(text):
@@ -78,6 +82,8 @@ def diagram(text):
 
 
 def main():
+    if not README.exists():
+        sys.exit("no crate rules: neither crates/README.md nor docs/CRATES.md exists")
     text = README.read_text(encoding="utf-8")
     table = rules(text)
     restricted = names(section(text, "restricted"))

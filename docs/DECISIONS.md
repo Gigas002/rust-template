@@ -80,6 +80,19 @@ set in one place; a second frontend reuses the same reading of the use cases.
 terminal), one `ui/` module with a file per element (look and domain mixed), a fourth
 "organisms" level (anything that big knows the domain, so it's a frontend widget).
 
+### A GUI's display protocol in a platform crate
+
+**Decision**: a GUI drawn on a display protocol (Wayland, X11) keeps the protocol in a
+library crate of its own (`<name>-wayland`): the connection, surfaces, buffers, outputs and
+input as plain events. The headless library never sees it, and neither does the frontend's
+screen code, which reaches it through ports; the design system draws on a canvas it is
+given. **Why**: the protocol plumbing and the look change for different reasons and are
+tested differently (a compositor versus an in-memory canvas); in the headless library it
+would make the domain need a display, and in the frontend it would mix with screens.
+**Alternatives**: the protocol in the headless library (not headless any more), or in the
+frontend binary (protocol, look and screens in one crate, testable only with a
+compositor).
+
 ### Fakes at ports, no mock library
 
 **Decision**: what tests can't use for real (time, input, a terminal, a network) sits

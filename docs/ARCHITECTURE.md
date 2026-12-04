@@ -25,6 +25,7 @@ project is built in layers, each a crate (or several), and dependencies point do
 | **Domain** | `<name>-core` (or `lib<name>`) | rules, types, state, algorithms | IO of any kind, UI, file formats, a clock |
 | **Use cases** | `<name>-app` | what a frontend does with the domain: load, run a session, save; IO on paths and values it is given; the **ports** frontends inject (`Clock`, ...) | parse a command line, read a config file, draw |
 | **Design system** | `<name>-tui-ui`, `<name>-gui-ui` ... | one per UI toolkit: the look and reusable widgets, taking plain values | know the domain: it never depends on the core or the use cases |
+| **Platform** (GUI) | `<name>-wayland` ... | the connection to a display server: surfaces, buffers, outputs, input events, behind ports | know the domain or the look |
 | **Frontends** | `<name>` (CLI), `<name>-tui`, `<name>-gui` ... | the binaries: command line, config, settings, logging, screens, input | hold domain rules or use-case logic |
 
 - **Headless first**: everything the project does runs without a UI, through the use
@@ -40,7 +41,8 @@ project is built in layers, each a crate (or several), and dependencies point do
 
 Which crate may depend on which, and which may use the libraries that decide a terminal, a
 toolkit, a command line or a file format, is a rule table in
-[`crates/README.md`](../crates/README.md), checked by a gate (§11, §14). Don't reach across
+[`crates/README.md`](../crates/README.md) (in a project whose crates sit at the root,
+`docs/CRATES.md`), checked by a gate (§11, §14). Don't reach across
 layers: a UI module doesn't read environment variables, a library doesn't parse flags.
 
 ### 1.2 Slim `main`
@@ -238,6 +240,24 @@ Rules:
 - A GUI frontend keeps toolkit-specific asset IO (fonts, images, sounds) in the frontend
   or a crate of its own; domain data never goes through a toolkit's asset system, so the
   headless parts never need the toolkit.
+
+**A GUI on a display protocol** (Wayland, X11), without a toolkit that owns the window:
+the protocol work is a **platform crate** of its own (`<name>-wayland`), a library that is
+neither the headless domain nor the frontend. It owns the connection, the surfaces and
+layer-shell roles, buffers and their pixels' memory, outputs and scaling, and turns input
+into plain events; it knows neither the domain nor the look. The design system
+(`<name>-gui-ui`) draws atoms and molecules from plain values onto a pixel canvas it is
+given (no surface, no protocol), so it is tested on an in-memory canvas. The frontend
+binary wires them: it gets events from the platform crate, runs its screens (state, view
+model, view) and has the view draw through the design system onto the platform's buffer.
+The platform crate's events and surfaces reach the screens through ports, so screens and
+the loop are tested without a compositor.
+
+```text
+<name> (frontend: screens, widgets, loop) ──> <name>-gui-ui (look) ──> canvas library
+       │                                └──> <name>-wayland (platform) ──> wayland-client
+       └──> lib<name> / <name>-app (headless)
+```
 
 ### 4.2 Modules
 
@@ -526,11 +546,12 @@ Docs are part of the change that makes them true:
 | ----- | -------------- | -------------------- |
 | **Domain** | Types, rules, state, algorithms, protocols; no IO | `thiserror`, `tracing` (events), `serde` (derive only) if needed |
 | **Use cases** | What frontends do with the domain; IO on paths it's given; ports | the domain, `thiserror`, `tracing`, format and backend crates it owns |
-| **Design system** | The look and reusable widgets of one toolkit | the toolkit (`ratatui`) only |
+| **Design system** | The look and reusable widgets of one toolkit | the toolkit (`ratatui`) or a canvas library only |
+| **Platform** (GUI) | A display protocol: connection, surfaces, buffers, input as events | the protocol's crates (`wayland-client`, `smithay-client-toolkit`) only |
 | **Frontend** | CLI, config, settings, logging, wiring; for a UI the loop, screens, widgets | the use cases, its design system, `clap`, `toml`, `dirs`, `tracing-subscriber` |
 
-[`crates/README.md`](../crates/README.md) is the rule: the graph, a table of what each
-crate may depend on (workspace crates, those its tests add, and the **restricted
+[`crates/README.md`](../crates/README.md) (or `docs/CRATES.md`, §1.1) is the rule: the
+graph, a table of what each crate may depend on (workspace crates, those its tests add, and the **restricted
 libraries**: those that decide a terminal, a toolkit, a command line or a file format), and
 who owns what. `scripts/check_crates.py` fails the gates on any manifest that breaks it, or
 on a diagram that disagrees with the table. A new crate or edge lands there first, with the
@@ -540,7 +561,8 @@ Forbidden crossings:
 
 - Libraries don't depend on `clap`, UI toolkits or subscriber setup, and don't read config
   files or environment variables.
-- The domain does no IO; the design system never sees the domain or the use cases.
+- The domain does no IO; the design system never sees the domain or the use cases; a
+  platform crate never sees the domain or the look.
 - `app/`, `ui/`, `screens/` and `widgets/` don't parse the command line or read config
   files.
 - Library tests don't need a binary.
