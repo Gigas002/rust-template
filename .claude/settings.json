@@ -5,6 +5,8 @@
       "Bash(scripts/stress.sh:*)",
       "Bash(scripts/coverage.sh:*)",
       "Bash(scripts/measure.py:*)",
+      "Bash(scripts/check_crates.py:*)",
+      "Bash(python3 scripts/check_crates.py:*)",
       "Bash(cargo build:*)",
       "Bash(cargo check:*)",
       "Bash(cargo test:*)",

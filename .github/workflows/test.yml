@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         # TODO: add your crates here
-        package: [binary-crate, crate]
+        package: [skel-core, skel-app, skel, skel-tui-ui, skel-tui]
 
     name: codecov (${{ matrix.package }})
     runs-on: ubuntu-latest
