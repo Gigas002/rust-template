@@ -134,3 +134,17 @@ review and merge, and the lockfile moves as a whole instead of in conflicting si
 pull requests. **Alternatives**: majors in pull requests of their own (a breaking major
 never holds back the rest, at the cost of more pull requests). **Cost**: a major that
 breaks the build holds the whole group until it's fixed in that pull request.
+
+### Issue forms and pull request template
+
+**Decision**: YAML issue forms in `.github/ISSUE_TEMPLATE/` (bug report and feature
+request, with GitHub's default `bug` and `enhancement` labels and `blank_issues_enabled: true`
+in `config.yml`), plus a concise `.github/PULL_REQUEST_TEMPLATE.md` covering summary,
+verification and a short checklist tied to `scripts/gates.sh`, tests, and docs/CHANGELOG.
+**Why**: structured forms prompt for reproduction steps, version, and context without
+reporters breaking Markdown headings, while keeping blank issues open avoids friction for
+chores or questions; the PR template reinforces the repository's own gates without
+boilerplate. **Alternatives**: Markdown issue templates (no required fields or structure),
+disabling blank issues (friction when GitHub Discussions isn't enabled), a checklist-free
+or heavyweight PR template. **Cost**: YAML forms only render as interactive forms on
+GitHub's web UI (CLI falls back to plain text), and default labels are ignored if deleted.
