@@ -61,7 +61,8 @@ markers and replace them with your data by hand:
 
 ## Coding agents (optional)
 
-`AGENTS.md`, `CLAUDE.md`, `.claude/` and `docs/agents/` describe how coding agents should
-work in a project made from this template: plan, build, audit, release. They ask every
+`AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/` and `docs/agents/` describe how coding
+agents (Claude Code, Codex, Antigravity, or any that reads `AGENTS.md`) should work in a
+project made from this template: plan, build, audit, release. They ask every
 open question up front, through a question selector whose options explain their pros and
 cons. Nothing else depends on them; delete them if you don't use agents.
