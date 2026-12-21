@@ -155,7 +155,8 @@ When the plan is done, audit the whole project: [`AUDIT.md`](AUDIT.md). It ends 
 ## 7. Release prep
 
 Write the changelog commit first (§ Commits). Then follow [`RELEASE.md`](RELEASE.md) up
-to, not including, the tag: version bump, changelog review, release build checked. Tag and push only when the user asks.
+to, not including, the tag: version bump, changelog review, release build checked. Tag and
+push only when the user asks.
 
 ## 8. Report
 
@@ -165,8 +166,8 @@ ready to push. Fix what it finds in new commits, each passing the quick gate. Th
 with a short report to the user:
 
 - What was built (or fixed), and how to try it: the one or two commands that show it.
-- What was verified and how: the full gates, stress runs, the scenarios run by hand, measurements
-  with numbers.
+- What was verified and how: the full gates, stress runs, the scenarios run by hand,
+  measurements with numbers.
 - Decisions you made that they may want to revisit, and what's left open.
 - The branch and commits; say plainly that nothing was pushed.
 
