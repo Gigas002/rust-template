@@ -31,6 +31,8 @@ binary crate; fine for a small tool, but splitting later is harder than starting
 
 ### Quality gates in one script
 
+(When they run changed: see "Quick gate per commit, all gates before a push" below.)
+
 **Decision**: `scripts/gates.sh` runs locally the commands the lint, typos, deny, test and
 doc workflows run in CI. **Why**: one command before committing instead of nine, with a
 PASS/FAIL summary. When a workflow's command changes, change the script too.
@@ -148,3 +150,15 @@ boilerplate. **Alternatives**: Markdown issue templates (no required fields or s
 disabling blank issues (friction when GitHub Discussions isn't enabled), a checklist-free
 or heavyweight PR template. **Cost**: YAML forms only render as interactive forms on
 GitHub's web UI (CLI falls back to plain text), and default labels are ignored if deleted.
+
+### Quick gate per commit, all gates before a push
+
+**Decision**: every commit passes `scripts/gates.sh quick` (formatting, clippy and tests at
+the default level); the full `scripts/gates.sh` runs once, before a push and before an
+agent reports a job done (AGENTS.md rule 1, ARCHITECTURE.md §11). **Why**: the full run
+builds clippy and the tests three times, too slow for small commits; the quick gate still
+keeps each commit building and passing its tests, so commits can be cherry-picked and
+bisected. **Alternatives**: the full gates on every commit (slow, and it pushes towards
+bigger commits); only `cargo check` and fmt per commit (a commit with a failing test can
+land). **Cost**: a failure at another feature level, in the docs or in `cargo deny` shows
+up at the end of a job instead of at the commit that caused it.

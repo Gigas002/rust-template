@@ -190,4 +190,4 @@ if leftovers=$(git grep -n -E -e '\bskel(\b|_)' -e 'ui:(start|end)' -- . ':!scri
 fi
 
 echo
-echo "Done. Next: review \`git status\`, run scripts/gates.sh, and commit."
+echo "Done. Next: review \`git status\`, run scripts/gates.sh quick, and commit."
