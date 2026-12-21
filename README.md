@@ -33,8 +33,9 @@ Template for rust projects. Configures:
 - `scripts/init.sh NAME [--ui tui|none] [--description TEXT] [--owner NAME] [--license SPDX]`:
   names a new project in one step (see below)
 - `scripts/gates.sh`: every check the workflows run, locally (fmt, typos, crate rules,
-  deny, clippy and tests at three feature levels, docs); `scripts/gates.sh clippy full`
-  runs one of them
+  deny, clippy and tests at three feature levels, docs); `scripts/gates.sh quick` runs
+  fmt, clippy and tests at the default level only; `scripts/gates.sh clippy full` runs one
+  of them
 - `scripts/check_crates.py`: checks every manifest against `crates/README.md`
 - `scripts/stress.sh 20`: every test binary 20 times in parallel, to catch flaky tests
 - `scripts/coverage.sh`: coverage summary via `cargo-llvm-cov`
