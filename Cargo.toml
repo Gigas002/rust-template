@@ -12,10 +12,10 @@ version = "0.1.0"
 
 [workspace.dependencies]
 # The workspace's own crates (docs/ARCHITECTURE.md §2, crates/README.md).
-skel-app = { path = "crates/skel-app", version = "0.1.0" }
-skel-core = { path = "crates/skel-core", version = "0.1.0" }
+skel-app = { path = "crates/skel-app", version = "0.1" }
+skel-core = { path = "crates/skel-core", version = "0.1" }
 # ui:start
-skel-tui-ui = { path = "crates/skel-tui-ui", version = "0.1.0" }
+skel-tui-ui = { path = "crates/skel-tui-ui", version = "0.1" }
 # ui:end
 
 # ui:start
